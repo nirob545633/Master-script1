@@ -341,45 +341,49 @@ end
 
 local function triggerInteract(obj, hrp)
     local part = getTargetPart(obj)
-    if part and hrp then
+    if part and hrp and part.Parent then
         pcall(function()
-            firetouchinterest(hrp, part, 0)
-            task.wait(0.04)
-            firetouchinterest(hrp, part, 1)
+            if typeof(firetouchinterest) == "function" then
+                firetouchinterest(hrp, part, 0)
+                task.wait(0.04)
+                firetouchinterest(hrp, part, 1)
+            end
         end)
     end
     local searchRoot = (obj and obj:IsA("Model")) and obj or (obj and obj.Parent)
     local prompt = (obj and obj:FindFirstChildWhichIsA("ProximityPrompt", true)) or (searchRoot and searchRoot:FindFirstChildWhichIsA("ProximityPrompt", true))
-    if prompt and fireproximityprompt then
+    if prompt and prompt.Parent and typeof(fireproximityprompt) == "function" then
         pcall(function() fireproximityprompt(prompt) end)
     end
     local clickDetector = (obj and obj:FindFirstChildWhichIsA("ClickDetector", true)) or (searchRoot and searchRoot:FindFirstChildWhichIsA("ClickDetector", true))
-    if clickDetector and fireclickdetector then
-        pcall(function() fireclickdetector(clickDetector) end)
+    if clickDetector and clickDetector.Parent and typeof(fireclickdetector) == "function" then
+        pcall(function() fireclickdetector(clickDetector, 0) end)
     end
 end
 
 local function findBestEgg()
     local bestObj, bestPart, bestScore = nil, nil, -math.huge
+    local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
     for _, obj in ipairs(workspace:GetDescendants()) do
-        local n = string.lower(obj.Name)
-        if string.find(n, "egg") and not string.find(n, "pedestal") and not string.find(n, "stand") then
-            local part = getTargetPart(obj)
-            if part and part.Transparency < 1 then
-                local score = 0
-                if string.find(n, "mythic") or string.find(n, "secret") or string.find(n, "legend") or string.find(n, "god") or string.find(n, "gold") or string.find(n, "diamond") or string.find(n, "rainbow") then
-                    score = score + 100
-                elseif string.find(n, "rare") or string.find(n, "epic") then
-                    score = score + 50
-                end
-                local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
-                if hrp then
-                    score = score - ((hrp.Position - part.Position).Magnitude * 0.1)
-                end
-                if score > bestScore then
-                    bestScore = score
-                    bestObj = obj
-                    bestPart = part
+        if obj and obj.Parent then
+            local n = string.lower(obj.Name)
+            if string.find(n, "egg") and not string.find(n, "pedestal") and not string.find(n, "stand") and not string.find(n, "base") then
+                local part = getTargetPart(obj)
+                if part and part.Parent and part.Transparency < 1 then
+                    local score = 0
+                    if string.find(n, "mythic") or string.find(n, "secret") or string.find(n, "legend") or string.find(n, "god") or string.find(n, "gold") or string.find(n, "diamond") or string.find(n, "rainbow") then
+                        score = score + 100
+                    elseif string.find(n, "rare") or string.find(n, "epic") then
+                        score = score + 50
+                    end
+                    if hrp and hrp.Parent then
+                        score = score - ((hrp.Position - part.Position).Magnitude * 0.1)
+                    end
+                    if score > bestScore then
+                        bestScore = score
+                        bestObj = obj
+                        bestPart = part
+                    end
                 end
             end
         end
@@ -387,22 +391,46 @@ local function findBestEgg()
     return bestObj, bestPart
 end
 
-local function stealthGlideTo(hrp, targetCFrame)
-    if not hrp or not hrp.Parent then return end
+local function stealthGlideTo(hrp, targetCFrame, targetObj)
+    if not hrp or not hrp.Parent or not targetCFrame then return false end
     local spd = math.clamp(Values.StealthSpeed, 16, 48)
-    local stepDist = math.max(1.2, spd * 0.04)
-    while hrp and hrp.Parent and (Toggles.AutoEggSteal or Toggles.AutoAll) do
-        local delta = targetCFrame.Position - hrp.Position
+    local stepDist = math.max(1.0, spd * 0.035)
+    local maxSteps = 250
+    local steps = 0
+
+    while hrp and hrp.Parent and (Toggles.AutoEggSteal or Toggles.AutoAll) and steps < maxSteps do
+        steps = steps + 1
+        local goalPos = targetCFrame.Position
+        if targetObj and targetObj.Parent then
+            local livePart = getTargetPart(targetObj)
+            if livePart and livePart.Parent then
+                goalPos = livePart.Position + Vector3.new(0, 2, 0)
+            end
+        end
+        local delta = goalPos - hrp.Position
         local dist = delta.Magnitude
         if dist <= 2.5 then
-            hrp.CFrame = targetCFrame
-            break
+            local lookDir = Vector3.new(delta.X, 0, delta.Z)
+            if lookDir.Magnitude > 0.01 then
+                hrp.CFrame = CFrame.lookAt(goalPos, goalPos + lookDir)
+            else
+                hrp.CFrame = CFrame.new(goalPos)
+            end
+            return true
         end
-        local moveStep = delta.Unit * math.min(stepDist, dist)
-        local nextPos = hrp.Position + moveStep
-        hrp.CFrame = CFrame.lookAt(nextPos, nextPos + Vector3.new(delta.X, 0, delta.Z))
+        if delta.Magnitude > 0.001 then
+            local moveStep = delta.Unit * math.min(stepDist, dist)
+            local nextPos = hrp.Position + moveStep
+            local flatLook = Vector3.new(delta.X, 0, delta.Z)
+            if flatLook.Magnitude > 0.01 then
+                hrp.CFrame = CFrame.lookAt(nextPos, nextPos + flatLook)
+            else
+                hrp.CFrame = CFrame.new(nextPos)
+            end
+        end
         task.wait(math.random(25, 45) / 1000)
     end
+    return false
 end
 
 UserInputService.JumpRequest:Connect(function()
@@ -506,18 +534,20 @@ task.spawn(function()
             pcall(function()
                 local char = LocalPlayer.Character
                 local hrp = char and char:FindFirstChild("HumanoidRootPart")
-                if not hrp then return end
-                if not safeBaseCFrame then safeBaseCFrame = hrp.CFrame end
+                if not hrp or not hrp.Parent then return end
+                if not safeBaseCFrame and hrp.Position.Y > -20 then safeBaseCFrame = hrp.CFrame end
 
                 local eggObj, eggPart = findBestEgg()
-                if eggPart then
+                if eggObj and eggPart and eggPart.Parent then
                     isStealingEgg = true
-                    stealthGlideTo(hrp, eggPart.CFrame + Vector3.new(0, 2, 0))
-                    triggerInteract(eggObj, hrp)
-                    task.wait(math.random(12, 24) / 100)
-                    triggerInteract(eggObj, hrp)
-                    if safeBaseCFrame then
-                        stealthGlideTo(hrp, safeBaseCFrame + Vector3.new(0, 2, 0))
+                    local reached = stealthGlideTo(hrp, eggPart.CFrame + Vector3.new(0, 2, 0), eggObj)
+                    if reached and hrp and hrp.Parent then
+                        triggerInteract(eggObj, hrp)
+                        task.wait(math.random(12, 24) / 100)
+                        triggerInteract(eggObj, hrp)
+                        if safeBaseCFrame and hrp and hrp.Parent then
+                            stealthGlideTo(hrp, safeBaseCFrame + Vector3.new(0, 2, 0), nil)
+                        end
                     end
                     isStealingEgg = false
                 end
@@ -605,10 +635,15 @@ task.spawn(function()
                 local char = LocalPlayer.Character
                 if char and char:FindFirstChild("HumanoidRootPart") then
                     for _, v in pairs(workspace:GetDescendants()) do
-                        if v:IsA("BasePart") then
+                        if v:IsA("BasePart") and v.Parent then
                             local lname = string.lower(v.Name)
                             if string.find(lname, "coin") or string.find(lname, "cash") or string.find(lname, "gem") or string.find(lname, "money") or string.find(lname, "drop") or string.find(lname, "collect") then
-                                pcall(function() firetouchinterest(char.HumanoidRootPart, v, 0); firetouchinterest(char.HumanoidRootPart, v, 1) end)
+                                pcall(function()
+                                    if typeof(firetouchinterest) == "function" then
+                                        firetouchinterest(char.HumanoidRootPart, v, 0)
+                                        firetouchinterest(char.HumanoidRootPart, v, 1)
+                                    end
+                                end)
                             end
                         end
                     end
