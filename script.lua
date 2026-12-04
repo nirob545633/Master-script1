@@ -25,6 +25,8 @@ local Values = {
 -- ==================== UI ====================
 local ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = "MasterUI_V25"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 pcall(function() ScreenGui.Parent = game.CoreGui end)
 if not ScreenGui.Parent then ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui") end
 
@@ -38,28 +40,13 @@ Icon.TextColor3 = Color3.fromRGB(255, 50, 50)
 Icon.Font = Enum.Font.SourceSansBold
 Icon.TextSize = 22
 Icon.BorderSizePixel = 0
+Icon.Active = true
+Icon.ZIndex = 10
 local iconCorner = Instance.new("UICorner", Icon)
 iconCorner.CornerRadius = UDim2.new(0, 8)
 local iconStroke = Instance.new("UIStroke", Icon)
 iconStroke.Color = Color3.fromRGB(255, 0, 0)
 iconStroke.Thickness = 2
-
-local dragging, dragInput, mousePos, framePos = false, nil, nil, nil
-Icon.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-        dragging = true; mousePos = input.Position; framePos = Icon.Position
-        input.Changed:Connect(function() if input.UserInputState == Enum.UserInputState.End then dragging = false end end)
-    end
-end)
-Icon.InputChanged:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then dragInput = input end
-end)
-UserInputService.InputChanged:Connect(function(input)
-    if input == dragInput and dragging then
-        local delta = input.Position - mousePos
-        Icon.Position = UDim2.new(framePos.X.Scale, framePos.X.Offset + delta.X, framePos.Y.Scale, framePos.Y.Offset + delta.Y)
-    end
-end)
 
 local MainFrame = Instance.new("ScrollingFrame")
 MainFrame.Parent = ScreenGui
@@ -69,6 +56,8 @@ MainFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
 MainFrame.BackgroundTransparency = 0.1
 MainFrame.BorderSizePixel = 0
 MainFrame.Visible = false
+MainFrame.Active = true
+MainFrame.ZIndex = 9
 MainFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
 MainFrame.ScrollBarThickness = 4
 MainFrame.ScrollBarImageColor3 = Color3.fromRGB(255, 0, 0)
@@ -93,8 +82,60 @@ task.spawn(function()
     end
 end)
 
+local dragging = false
+local hasMoved = false
+local dragStart = nil
+local startPos = nil
+
+Icon.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        hasMoved = false
+        dragStart = input.Position
+        startPos = Icon.Position
+    end
+end)
+
+Icon.InputChanged:Connect(function(input)
+    if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        if dragStart and startPos then
+            local delta = input.Position - dragStart
+            if delta.Magnitude > 5 then
+                hasMoved = true
+            end
+            Icon.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+        end
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        if dragStart and startPos then
+            local delta = input.Position - dragStart
+            if delta.Magnitude > 5 then
+                hasMoved = true
+            end
+            Icon.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+        end
+    end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        if dragging then
+            dragging = false
+            if not hasMoved then
+                MainFrame.Visible = not MainFrame.Visible
+            end
+            hasMoved = false
+        end
+    end
+end)
+
 Icon.MouseButton1Click:Connect(function()
-    if not dragging then MainFrame.Visible = not MainFrame.Visible end
+    if not hasMoved then
+        MainFrame.Visible = not MainFrame.Visible
+    end
 end)
 
 local function createToggle(name, toggleName)
