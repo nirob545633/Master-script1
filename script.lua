@@ -13,7 +13,7 @@ local Toggles = {
     ESP = false, Antenna = true, Aimbot = false, HeadshotOnly = false,
     AutoKill = false, AutoFarm = false, Giant = false, Invisible = false, 
     ForceStay = false, AntiVoid = true, GodMode = true, InfJump = false, Fullbright = false,
-    StealthSpeed = false, AutoEggSteal = false, AutoAll = false
+    StealthSpeed = false, AutoEggSteal = false, AutoAll = false, TeleportReturn = true
 }
 
 local Values = {
@@ -38,7 +38,7 @@ Icon.Font = Enum.Font.SourceSansBold
 Icon.TextSize = 22
 Icon.BorderSizePixel = 0
 local iconCorner = Instance.new("UICorner", Icon)
-iconCorner.CornerRadius = UDim.new(0, 8)
+iconCorner.CornerRadius = UDim2.new(0, 8)
 local iconStroke = Instance.new("UIStroke", Icon)
 iconStroke.Color = Color3.fromRGB(255, 0, 0)
 iconStroke.Thickness = 2
@@ -72,7 +72,7 @@ MainFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
 MainFrame.ScrollBarThickness = 4
 MainFrame.ScrollBarImageColor3 = Color3.fromRGB(255, 0, 0)
 local frameCorner = Instance.new("UICorner", MainFrame)
-frameCorner.CornerRadius = UDim.new(0, 10)
+frameCorner.CornerRadius = UDim2.new(0, 10)
 local frameStroke = Instance.new("UIStroke", MainFrame)
 frameStroke.Color = Color3.fromRGB(50, 50, 50)
 frameStroke.Thickness = 2
@@ -106,7 +106,7 @@ local function createToggle(name, toggleName)
     btn.TextSize = 14
     btn.BorderSizePixel = 0
     btn.Text = name .. ": " .. (Toggles[toggleName] and "ON" or "OFF")
-    local c = Instance.new("UICorner", btn); c.CornerRadius = UDim.new(0, 6)
+    local c = Instance.new("UICorner", btn); c.CornerRadius = UDim2.new(0, 6)
     
     btn.MouseButton1Click:Connect(function()
         Toggles[toggleName] = not Toggles[toggleName]
@@ -199,6 +199,7 @@ createBox("Speed (Unlimited)", "Speed")
 createToggle("Stealth Speed", "StealthSpeed")
 createBox("Stealth Speed", "StealthSpeed")
 createToggle("Auto Egg Steal", "AutoEggSteal")
+createToggle("TP Return Base", "TeleportReturn")
 createToggle("Auto All (Farm+Steal)", "AutoAll")
 createToggle("Fly", "Fly")
 createToggle("Lock Vertical (Fly)", "FlyLock")
@@ -226,6 +227,18 @@ createActionBtn("TP to Mouse (Click)", function()
     if char and char:FindFirstChild("HumanoidRootPart") then
         local m = LocalPlayer:GetMouse()
         if m.Hit then char.HumanoidRootPart.CFrame = CFrame.new(m.Hit.Position + Vector3.new(0, 3, 0)) end
+    end
+end)
+
+createActionBtn("Save Base / TP Base", function()
+    local char = LocalPlayer.Character
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    if hrp then
+        if not _G.MasterSavedBaseCFrame then
+            _G.MasterSavedBaseCFrame = hrp.CFrame
+        else
+            hrp.CFrame = _G.MasterSavedBaseCFrame + Vector3.new(0, 2, 0)
+        end
     end
 end)
 
@@ -433,6 +446,15 @@ local function stealthGlideTo(hrp, targetCFrame, targetObj)
     return false
 end
 
+local function directTeleportToBase(hrp)
+    local returnCFrame = _G.MasterSavedBaseCFrame or safeBaseCFrame
+    if hrp and hrp.Parent and returnCFrame then
+        hrp.CFrame = returnCFrame + Vector3.new(0, 2, 0)
+        return true
+    end
+    return false
+end
+
 UserInputService.JumpRequest:Connect(function()
     jumpRequested = true
     task.delay(0.1, function() jumpRequested = false end)
@@ -451,6 +473,9 @@ RunService.RenderStepped:Connect(function()
 
         if not safeBaseCFrame and hrp.Position.Y > -20 then
             safeBaseCFrame = hrp.CFrame
+            if not _G.MasterSavedBaseCFrame then
+                _G.MasterSavedBaseCFrame = hrp.CFrame
+            end
         end
 
         if Toggles.Fullbright then
@@ -461,7 +486,7 @@ RunService.RenderStepped:Connect(function()
         end
 
         if Toggles.GodMode and hum.Health < hum.MaxHealth then hum.Health = hum.MaxHealth end
-        if Toggles.AntiVoid and hrp.Position.Y < -50 then hrp.CFrame = safeBaseCFrame or CFrame.new(0, 50, 0) end
+        if Toggles.AntiVoid and hrp.Position.Y < -50 then hrp.CFrame = _G.MasterSavedBaseCFrame or safeBaseCFrame or CFrame.new(0, 50, 0) end
 
         if Toggles.Giant then char:ScaleTo(Values.GiantSize) else char:ScaleTo(1) end
         if Toggles.Invisible then for _, v in pairs(char:GetDescendants()) do if v:IsA("BasePart") and v.Name ~= "HumanoidRootPart" then v.Transparency = 1 end end end
@@ -527,7 +552,7 @@ RunService.RenderStepped:Connect(function()
     end)
 end)
 
--- Auto Egg Steal লুপ (চুরি ও নিরাপদ বেজে ফেরত)
+-- Auto Egg Steal লুপ (চুরি ও ডাইরেক্ট টেলিপোর্ট করে বেজে ফেরত)
 task.spawn(function()
     while task.wait(0.25) do
         if Toggles.AutoEggSteal or Toggles.AutoAll then
@@ -545,7 +570,9 @@ task.spawn(function()
                         triggerInteract(eggObj, hrp)
                         task.wait(math.random(12, 24) / 100)
                         triggerInteract(eggObj, hrp)
-                        if safeBaseCFrame and hrp and hrp.Parent then
+                        if Toggles.TeleportReturn then
+                            directTeleportToBase(hrp)
+                        elseif safeBaseCFrame and hrp and hrp.Parent then
                             stealthGlideTo(hrp, safeBaseCFrame + Vector3.new(0, 2, 0), nil)
                         end
                     end
