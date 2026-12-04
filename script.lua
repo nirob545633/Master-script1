@@ -13,12 +13,13 @@ local Toggles = {
     ESP = false, Antenna = true, Aimbot = false, HeadshotOnly = false,
     AutoKill = false, AutoFarm = false, Giant = false, Invisible = false, 
     ForceStay = false, AntiVoid = true, GodMode = true, InfJump = false, Fullbright = false,
-    StealthSpeed = false, AutoEggSteal = false, AutoAll = false, TeleportReturn = true
+    StealthSpeed = false, AutoEggSteal = false, AutoAll = false, TeleportReturn = true,
+    HandReach = false, BallAssist = false
 }
 
 local Values = {
     Speed = 100, FlySpeed = 150, GiantSize = 10,
-    StealthSpeed = 32
+    StealthSpeed = 32, HandSize = 4
 }
 
 -- ==================== UI ====================
@@ -38,7 +39,7 @@ Icon.Font = Enum.Font.SourceSansBold
 Icon.TextSize = 22
 Icon.BorderSizePixel = 0
 local iconCorner = Instance.new("UICorner", Icon)
-iconCorner.CornerRadius = UDim.new(0, 8)
+iconCorner.CornerRadius = UDim2.new(0, 8)
 local iconStroke = Instance.new("UIStroke", Icon)
 iconStroke.Color = Color3.fromRGB(255, 0, 0)
 iconStroke.Thickness = 2
@@ -72,7 +73,7 @@ MainFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
 MainFrame.ScrollBarThickness = 4
 MainFrame.ScrollBarImageColor3 = Color3.fromRGB(255, 0, 0)
 local frameCorner = Instance.new("UICorner", MainFrame)
-frameCorner.CornerRadius = UDim.new(0, 10)
+frameCorner.CornerRadius = UDim2.new(0, 10)
 local frameStroke = Instance.new("UIStroke", MainFrame)
 frameStroke.Color = Color3.fromRGB(50, 50, 50)
 frameStroke.Thickness = 2
@@ -201,6 +202,9 @@ createBox("Stealth Speed", "StealthSpeed")
 createToggle("Auto Egg Steal", "AutoEggSteal")
 createToggle("TP Return Base", "TeleportReturn")
 createToggle("Auto All (Farm+Steal)", "AutoAll")
+createToggle("Hand Reach", "HandReach")
+createBox("Hand Size", "HandSize")
+createToggle("Ball Assist", "BallAssist")
 createToggle("Fly", "Fly")
 createToggle("Lock Vertical (Fly)", "FlyLock")
 createToggle("Fly + WallHack", "FlyWallHack")
@@ -347,6 +351,7 @@ local bodyVel, gravityForce, speedBodyVel
 local jumpRequested = false
 local safeBaseCFrame = nil
 local isStealingEgg = false
+local originalHandSizes = {}
 
 local function getTargetPart(obj)
     if not obj then return nil end
@@ -460,6 +465,42 @@ local function directTeleportToBase(hrp)
     return false
 end
 
+local function applyHandReach(char)
+    if not char then return end
+    local handNames = { "RightHand", "LeftHand", "Right Arm", "Left Arm", "RightLowerArm", "LeftLowerArm" }
+    local targetSize = math.clamp(Values.HandSize, 1, 25)
+    for _, name in ipairs(handNames) do
+        local part = char:FindFirstChild(name)
+        if part and part:IsA("BasePart") then
+            if not originalHandSizes[part] then
+                originalHandSizes[part] = part.Size
+            end
+            if Toggles.HandReach then
+                part.Size = Vector3.new(targetSize, targetSize, targetSize)
+                part.Massless = true
+                part.CanCollide = false
+            elseif originalHandSizes[part] then
+                part.Size = originalHandSizes[part]
+                part.Massless = false
+            end
+        end
+    end
+end
+
+local function findVolleyball()
+    for _, obj in ipairs(workspace:GetDescendants()) do
+        if obj and obj.Parent and obj:IsA("BasePart") then
+            local n = string.lower(obj.Name)
+            if string.find(n, "volleyball") or string.find(n, "volley") or n == "ball" or string.find(n, "ball") then
+                if obj.Anchored == false and obj.Transparency < 1 then
+                    return obj
+                end
+            end
+        end
+    end
+    return nil
+end
+
 UserInputService.JumpRequest:Connect(function()
     jumpRequested = true
     task.delay(0.1, function() jumpRequested = false end)
@@ -475,6 +516,26 @@ RunService.RenderStepped:Connect(function()
         local hum = char:FindFirstChildOfClass("Humanoid")
         local hrp = char:FindFirstChild("HumanoidRootPart")
         if not hum or not hrp then return end
+
+        applyHandReach(char)
+
+        if Toggles.BallAssist and hrp.Parent then
+            local ball = findVolleyball()
+            if ball and ball.Parent then
+                local dist = (hrp.Position - ball.Position).Magnitude
+                if dist <= 35 then
+                    local striker = char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm") or hrp
+                    if striker and striker:IsA("BasePart") and typeof(firetouchinterest) == "function" then
+                        firetouchinterest(striker, ball, 0)
+                        firetouchinterest(striker, ball, 1)
+                    end
+                    local tool = char:FindFirstChildOfClass("Tool")
+                    if tool then
+                        pcall(function() tool:Activate() end)
+                    end
+                end
+            end
+        end
 
         if not safeBaseCFrame and hrp.Position.Y > -20 then
             safeBaseCFrame = hrp.CFrame
