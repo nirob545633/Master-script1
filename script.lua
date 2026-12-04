@@ -13,20 +13,18 @@ local Toggles = {
     ESP = false, Antenna = true, Aimbot = false, HeadshotOnly = false,
     AutoKill = false, AutoFarm = false, Giant = false, Invisible = false, 
     ForceStay = false, AntiVoid = true, GodMode = true, InfJump = false, Fullbright = false,
-    StealthSpeed = false, AutoEggSteal = false, AutoAll = false, TeleportReturn = true,
-    HandReach = false, BallAssist = false
+    StealthSpeed = false, AutoEggSteal = false, AutoAll = false,
+    HandReach = false, HitAnywhere = false
 }
 
 local Values = {
     Speed = 100, FlySpeed = 150, GiantSize = 10,
-    StealthSpeed = 32, HandSize = 4
+    StealthSpeed = 32, HandSize = 5
 }
 
 -- ==================== UI ====================
 local ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = "MasterUI_V25"
-ScreenGui.ResetOnSpawn = false
-ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 pcall(function() ScreenGui.Parent = game.CoreGui end)
 if not ScreenGui.Parent then ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui") end
 
@@ -40,13 +38,28 @@ Icon.TextColor3 = Color3.fromRGB(255, 50, 50)
 Icon.Font = Enum.Font.SourceSansBold
 Icon.TextSize = 22
 Icon.BorderSizePixel = 0
-Icon.Active = true
-Icon.ZIndex = 10
 local iconCorner = Instance.new("UICorner", Icon)
 iconCorner.CornerRadius = UDim2.new(0, 8)
 local iconStroke = Instance.new("UIStroke", Icon)
 iconStroke.Color = Color3.fromRGB(255, 0, 0)
 iconStroke.Thickness = 2
+
+local dragging, dragInput, mousePos, framePos = false, nil, nil, nil
+Icon.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true; mousePos = input.Position; framePos = Icon.Position
+        input.Changed:Connect(function() if input.UserInputState == Enum.UserInputState.End then dragging = false end end)
+    end
+end)
+Icon.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then dragInput = input end
+end)
+UserInputService.InputChanged:Connect(function(input)
+    if input == dragInput and dragging then
+        local delta = input.Position - mousePos
+        Icon.Position = UDim2.new(framePos.X.Scale, framePos.X.Offset + delta.X, framePos.Y.Scale, framePos.Y.Offset + delta.Y)
+    end
+end)
 
 local MainFrame = Instance.new("ScrollingFrame")
 MainFrame.Parent = ScreenGui
@@ -56,8 +69,6 @@ MainFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
 MainFrame.BackgroundTransparency = 0.1
 MainFrame.BorderSizePixel = 0
 MainFrame.Visible = false
-MainFrame.Active = true
-MainFrame.ZIndex = 9
 MainFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
 MainFrame.ScrollBarThickness = 4
 MainFrame.ScrollBarImageColor3 = Color3.fromRGB(255, 0, 0)
@@ -82,60 +93,8 @@ task.spawn(function()
     end
 end)
 
-local dragging = false
-local hasMoved = false
-local dragStart = nil
-local startPos = nil
-
-Icon.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-        dragging = true
-        hasMoved = false
-        dragStart = input.Position
-        startPos = Icon.Position
-    end
-end)
-
-Icon.InputChanged:Connect(function(input)
-    if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-        if dragStart and startPos then
-            local delta = input.Position - dragStart
-            if delta.Magnitude > 5 then
-                hasMoved = true
-            end
-            Icon.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
-        end
-    end
-end)
-
-UserInputService.InputChanged:Connect(function(input)
-    if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-        if dragStart and startPos then
-            local delta = input.Position - dragStart
-            if delta.Magnitude > 5 then
-                hasMoved = true
-            end
-            Icon.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
-        end
-    end
-end)
-
-UserInputService.InputEnded:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-        if dragging then
-            dragging = false
-            if not hasMoved then
-                MainFrame.Visible = not MainFrame.Visible
-            end
-            hasMoved = false
-        end
-    end
-end)
-
 Icon.MouseButton1Click:Connect(function()
-    if not hasMoved then
-        MainFrame.Visible = not MainFrame.Visible
-    end
+    if not dragging then MainFrame.Visible = not MainFrame.Visible end
 end)
 
 local function createToggle(name, toggleName)
@@ -148,7 +107,7 @@ local function createToggle(name, toggleName)
     btn.TextSize = 14
     btn.BorderSizePixel = 0
     btn.Text = name .. ": " .. (Toggles[toggleName] and "ON" or "OFF")
-    local c = Instance.new("UICorner", btn); c.CornerRadius = UDim.new(0, 6)
+    local c = Instance.new("UICorner", btn); c.CornerRadius = UDim2.new(0, 6)
     
     btn.MouseButton1Click:Connect(function()
         Toggles[toggleName] = not Toggles[toggleName]
@@ -168,7 +127,7 @@ local function createBox(placeholder, valueKey)
     box.Font = Enum.Font.SourceSansBold
     box.TextSize = 14
     box.BorderSizePixel = 0
-    local c = Instance.new("UICorner", box); c.CornerRadius = UDim.new(0, 6)
+    local c = Instance.new("UICorner", box); c.CornerRadius = UDim2.new(0, 6)
     
     box.FocusLost:Connect(function()
         local num = tonumber(box.Text)
@@ -190,7 +149,7 @@ local function createActionBtn(name, callback)
     btn.TextSize = 14
     btn.BorderSizePixel = 0
     btn.Text = name
-    local c = Instance.new("UICorner", btn); c.CornerRadius = UDim.new(0, 6)
+    local c = Instance.new("UICorner", btn); c.CornerRadius = UDim2.new(0, 6)
     
     btn.MouseButton1Click:Connect(function()
         btn.BackgroundColor3 = Color3.fromRGB(0, 200, 100)
@@ -241,11 +200,10 @@ createBox("Speed (Unlimited)", "Speed")
 createToggle("Stealth Speed", "StealthSpeed")
 createBox("Stealth Speed", "StealthSpeed")
 createToggle("Auto Egg Steal", "AutoEggSteal")
-createToggle("TP Return Base", "TeleportReturn")
 createToggle("Auto All (Farm+Steal)", "AutoAll")
-createToggle("Hand Reach", "HandReach")
+createToggle("Hand Size", "HandReach")
 createBox("Hand Size", "HandSize")
-createToggle("Ball Assist", "BallAssist")
+createToggle("Hit Ball Anywhere", "HitAnywhere")
 createToggle("Fly", "Fly")
 createToggle("Lock Vertical (Fly)", "FlyLock")
 createToggle("Fly + WallHack", "FlyWallHack")
@@ -272,23 +230,6 @@ createActionBtn("TP to Mouse (Click)", function()
     if char and char:FindFirstChild("HumanoidRootPart") then
         local m = LocalPlayer:GetMouse()
         if m.Hit then char.HumanoidRootPart.CFrame = CFrame.new(m.Hit.Position + Vector3.new(0, 3, 0)) end
-    end
-end)
-
-createActionBtn("Save Base", function()
-    local char = LocalPlayer.Character
-    local hrp = char and char:FindFirstChild("HumanoidRootPart")
-    if hrp and hrp.Parent then
-        _G.MasterSavedBaseCFrame = hrp.CFrame
-    end
-end)
-
-createActionBtn("Teleport to Base", function()
-    local char = LocalPlayer.Character
-    local hrp = char and char:FindFirstChild("HumanoidRootPart")
-    local targetCFrame = _G.MasterSavedBaseCFrame
-    if hrp and hrp.Parent and targetCFrame then
-        hrp.CFrame = targetCFrame + Vector3.new(0, 2, 0)
     end
 end)
 
@@ -392,7 +333,7 @@ local bodyVel, gravityForce, speedBodyVel
 local jumpRequested = false
 local safeBaseCFrame = nil
 local isStealingEgg = false
-local originalHandSizes = {}
+local savedHandSizes = {}
 
 local function getTargetPart(obj)
     if not obj then return nil end
@@ -497,44 +438,35 @@ local function stealthGlideTo(hrp, targetCFrame, targetObj)
     return false
 end
 
-local function directTeleportToBase(hrp)
-    local returnCFrame = _G.MasterSavedBaseCFrame or safeBaseCFrame
-    if hrp and hrp.Parent and returnCFrame then
-        hrp.CFrame = returnCFrame + Vector3.new(0, 2, 0)
-        return true
-    end
-    return false
-end
-
-local function applyHandReach(char)
+local function updateHandSize(char)
     if not char then return end
-    local handNames = { "RightHand", "LeftHand", "Right Arm", "Left Arm", "RightLowerArm", "LeftLowerArm" }
-    local targetSize = math.clamp(Values.HandSize, 1, 25)
-    for _, name in ipairs(handNames) do
-        local part = char:FindFirstChild(name)
-        if part and part:IsA("BasePart") then
-            if not originalHandSizes[part] then
-                originalHandSizes[part] = part.Size
+    local parts = { "RightHand", "LeftHand", "Right Arm", "Left Arm", "RightLowerArm", "LeftLowerArm" }
+    local sizeVal = math.max(0.1, tonumber(Values.HandSize) or 5)
+    for _, name in ipairs(parts) do
+        local p = char:FindFirstChild(name)
+        if p and p:IsA("BasePart") then
+            if not savedHandSizes[p] then
+                savedHandSizes[p] = p.Size
             end
             if Toggles.HandReach then
-                part.Size = Vector3.new(targetSize, targetSize, targetSize)
-                part.Massless = true
-                part.CanCollide = false
-            elseif originalHandSizes[part] then
-                part.Size = originalHandSizes[part]
-                part.Massless = false
+                p.Size = Vector3.new(sizeVal, sizeVal, sizeVal)
+                p.Massless = true
+                p.CanCollide = false
+            elseif savedHandSizes[p] then
+                p.Size = savedHandSizes[p]
+                p.Massless = false
             end
         end
     end
 end
 
-local function findVolleyball()
-    for _, obj in ipairs(workspace:GetDescendants()) do
-        if obj and obj.Parent and obj:IsA("BasePart") then
-            local n = string.lower(obj.Name)
-            if string.find(n, "volleyball") or string.find(n, "volley") or n == "ball" or string.find(n, "ball") then
-                if obj.Anchored == false and obj.Transparency < 1 then
-                    return obj
+local function findBallPart()
+    for _, v in ipairs(workspace:GetDescendants()) do
+        if v and v.Parent and v:IsA("BasePart") then
+            local n = string.lower(v.Name)
+            if string.find(n, "volley") or string.find(n, "ball") then
+                if not v.Anchored and v.Transparency < 1 then
+                    return v
                 end
             end
         end
@@ -542,11 +474,50 @@ local function findVolleyball()
     return nil
 end
 
+local function hitBallAnywhere(char, hrp)
+    if not char or not hrp or not hrp.Parent then return end
+    local ball = findBallPart()
+    if ball and ball.Parent then
+        local hand = char:FindFirstChild("RightHand") or char:FindFirstChild("LeftHand") or char:FindFirstChild("Right Arm") or char:FindFirstChild("Left Arm") or hrp
+        if hand and hand:IsA("BasePart") and typeof(firetouchinterest) == "function" then
+            pcall(function()
+                firetouchinterest(hand, ball, 0)
+                task.wait(0.02)
+                firetouchinterest(hand, ball, 1)
+            end)
+        end
+        local tool = char:FindFirstChildOfClass("Tool") or (LocalPlayer:FindFirstChild("Backpack") and LocalPlayer.Backpack:FindFirstChildOfClass("Tool"))
+        if tool then
+            pcall(function() tool:Activate() end)
+        end
+        for _, r in ipairs(ReplicatedStorage:GetDescendants()) do
+            if r:IsA("RemoteEvent") then
+                local rn = string.lower(r.Name)
+                if string.find(rn, "hit") or string.find(rn, "spike") or string.find(rn, "bump") or string.find(rn, "serve") or string.find(rn, "ball") then
+                    pcall(function() r:FireServer(ball, ball.Position) end)
+                end
+            end
+        end
+    end
+end
+
 UserInputService.JumpRequest:Connect(function()
     jumpRequested = true
     task.delay(0.1, function() jumpRequested = false end)
     if Toggles.InfJump and LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid") then
         pcall(function() LocalPlayer.Character.Humanoid:ChangeState(Enum.HumanoidStateType.Jumping) end)
+    end
+end)
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if not gameProcessed and Toggles.HitAnywhere then
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            local char = LocalPlayer.Character
+            local hrp = char and char:FindFirstChild("HumanoidRootPart")
+            if char and hrp then
+                hitBallAnywhere(char, hrp)
+            end
+        end
     end
 end)
 
@@ -558,31 +529,10 @@ RunService.RenderStepped:Connect(function()
         local hrp = char:FindFirstChild("HumanoidRootPart")
         if not hum or not hrp then return end
 
-        applyHandReach(char)
-
-        if Toggles.BallAssist and hrp.Parent then
-            local ball = findVolleyball()
-            if ball and ball.Parent then
-                local dist = (hrp.Position - ball.Position).Magnitude
-                if dist <= 35 then
-                    local striker = char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm") or hrp
-                    if striker and striker:IsA("BasePart") and typeof(firetouchinterest) == "function" then
-                        firetouchinterest(striker, ball, 0)
-                        firetouchinterest(striker, ball, 1)
-                    end
-                    local tool = char:FindFirstChildOfClass("Tool")
-                    if tool then
-                        pcall(function() tool:Activate() end)
-                    end
-                end
-            end
-        end
+        updateHandSize(char)
 
         if not safeBaseCFrame and hrp.Position.Y > -20 then
             safeBaseCFrame = hrp.CFrame
-            if not _G.MasterSavedBaseCFrame then
-                _G.MasterSavedBaseCFrame = hrp.CFrame
-            end
         end
 
         if Toggles.Fullbright then
@@ -593,7 +543,7 @@ RunService.RenderStepped:Connect(function()
         end
 
         if Toggles.GodMode and hum.Health < hum.MaxHealth then hum.Health = hum.MaxHealth end
-        if Toggles.AntiVoid and hrp.Position.Y < -50 then hrp.CFrame = _G.MasterSavedBaseCFrame or safeBaseCFrame or CFrame.new(0, 50, 0) end
+        if Toggles.AntiVoid and hrp.Position.Y < -50 then hrp.CFrame = safeBaseCFrame or CFrame.new(0, 50, 0) end
 
         if Toggles.Giant then char:ScaleTo(Values.GiantSize) else char:ScaleTo(1) end
         if Toggles.Invisible then for _, v in pairs(char:GetDescendants()) do if v:IsA("BasePart") and v.Name ~= "HumanoidRootPart" then v.Transparency = 1 end end end
@@ -659,7 +609,7 @@ RunService.RenderStepped:Connect(function()
     end)
 end)
 
--- Auto Egg Steal লুপ (চুরি ও ডাইরেক্ট টেলিপোর্ট করে বেজে ফেরত)
+-- Auto Egg Steal লুপ (চুরি ও নিরাপদ বেজে ফেরত)
 task.spawn(function()
     while task.wait(0.25) do
         if Toggles.AutoEggSteal or Toggles.AutoAll then
@@ -677,9 +627,7 @@ task.spawn(function()
                         triggerInteract(eggObj, hrp)
                         task.wait(math.random(12, 24) / 100)
                         triggerInteract(eggObj, hrp)
-                        if Toggles.TeleportReturn then
-                            directTeleportToBase(hrp)
-                        elseif safeBaseCFrame and hrp and hrp.Parent then
+                        if safeBaseCFrame and hrp and hrp.Parent then
                             stealthGlideTo(hrp, safeBaseCFrame + Vector3.new(0, 2, 0), nil)
                         end
                     end
