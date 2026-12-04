@@ -38,7 +38,7 @@ Icon.Font = Enum.Font.SourceSansBold
 Icon.TextSize = 22
 Icon.BorderSizePixel = 0
 local iconCorner = Instance.new("UICorner", Icon)
-iconCorner.CornerRadius = UDim2.new(0, 8)
+iconCorner.CornerRadius = UDim.new(0, 8)
 local iconStroke = Instance.new("UIStroke", Icon)
 iconStroke.Color = Color3.fromRGB(255, 0, 0)
 iconStroke.Thickness = 2
@@ -72,7 +72,7 @@ MainFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
 MainFrame.ScrollBarThickness = 4
 MainFrame.ScrollBarImageColor3 = Color3.fromRGB(255, 0, 0)
 local frameCorner = Instance.new("UICorner", MainFrame)
-frameCorner.CornerRadius = UDim2.new(0, 10)
+frameCorner.CornerRadius = UDim.new(0, 10)
 local frameStroke = Instance.new("UIStroke", MainFrame)
 frameStroke.Color = Color3.fromRGB(50, 50, 50)
 frameStroke.Thickness = 2
@@ -106,7 +106,7 @@ local function createToggle(name, toggleName)
     btn.TextSize = 14
     btn.BorderSizePixel = 0
     btn.Text = name .. ": " .. (Toggles[toggleName] and "ON" or "OFF")
-    local c = Instance.new("UICorner", btn); c.CornerRadius = UDim2.new(0, 6)
+    local c = Instance.new("UICorner", btn); c.CornerRadius = UDim.new(0, 6)
     
     btn.MouseButton1Click:Connect(function()
         Toggles[toggleName] = not Toggles[toggleName]
@@ -230,15 +230,20 @@ createActionBtn("TP to Mouse (Click)", function()
     end
 end)
 
-createActionBtn("Save Base / TP Base", function()
+createActionBtn("Save Base", function()
     local char = LocalPlayer.Character
     local hrp = char and char:FindFirstChild("HumanoidRootPart")
-    if hrp then
-        if not _G.MasterSavedBaseCFrame then
-            _G.MasterSavedBaseCFrame = hrp.CFrame
-        else
-            hrp.CFrame = _G.MasterSavedBaseCFrame + Vector3.new(0, 2, 0)
-        end
+    if hrp and hrp.Parent then
+        _G.MasterSavedBaseCFrame = hrp.CFrame
+    end
+end)
+
+createActionBtn("Teleport to Base", function()
+    local char = LocalPlayer.Character
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    local targetCFrame = _G.MasterSavedBaseCFrame
+    if hrp and hrp.Parent and targetCFrame then
+        hrp.CFrame = targetCFrame + Vector3.new(0, 2, 0)
     end
 end)
 
